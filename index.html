@@ -1,0 +1,593 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Mini Blog Platform</title>
+  <style>
+    /* ===== Mobile-first basic reset & typography ===== */
+    :root{
+      --bg:#f7f8fb; --card:#ffffff; --accent:#1f6feb; --muted:#666;
+      --success:#2aa44f; --danger:#e55353;
+      --shadow: 0 4px 18px rgba(14,30,60,0.08);
+      --radius:12px;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%;margin:0;font-family:Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;}
+    body{background:var(--bg); color:#0b1220; padding:18px; -webkit-font-smoothing:antialiased;}
+    a{color:inherit;text-decoration:none}
+
+    /* ===== Header ===== */
+    header{display:flex;gap:12px;align-items:center;justify-content:space-between;margin-bottom:18px}
+    .brand{display:flex;gap:12px;align-items:center}
+    .logo{width:48px;height:48px;border-radius:10px;background:linear-gradient(135deg,var(--accent),#7cc0ff);display:flex;align-items:center;justify-content:center;color:white;font-weight:700;font-size:18px;box-shadow:var(--shadow)}
+    h1{font-size:18px;margin:0}
+    .top-actions{display:flex;gap:8px;align-items:center}
+
+    /* ===== Layout ===== */
+    .layout{display:grid;grid-template-columns:1fr;gap:14px}
+    @media(min-width:900px){ .layout{grid-template-columns: 1fr 360px;} }
+
+    /* ===== Search / Controls ===== */
+    .controls{display:flex;gap:8px;align-items:center}
+    input[type="search"], select, input[type="text"]{
+      padding:10px 12px;border-radius:10px;border:1px solid #e0e6f0;background:white;min-width:0;
+    }
+    button{padding:10px 12px;border-radius:10px;border:0;background:var(--accent);color:white;cursor:pointer;box-shadow:var(--shadow)}
+    button.ghost{background:transparent;color:var(--accent);border:1px solid rgba(31,111,235,0.12)}
+    button.danger{background:var(--danger)}
+    
+    /* ===== Posts grid ===== */
+    .posts{display:grid;gap:12px}
+    @media(min-width:600px){ .posts{grid-template-columns:repeat(2,1fr)} }
+    @media(min-width:1100px){ .posts{grid-template-columns:repeat(3,1fr)} }
+
+    .post-card{
+      background:var(--card);padding:14px;border-radius:14px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:12px;
+    }
+    .post-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+    .category{background:#f1f6ff;color:var(--accent);padding:6px 8px;border-radius:999px;font-weight:600;font-size:12px}
+    .tags{display:flex;gap:8px;flex-wrap:wrap}
+    .tag{font-size:12px;padding:4px 8px;background:#f3f7f9;border-radius:999px;color:var(--muted);cursor:pointer}
+    .post-snippet{color: #1b2430;line-height:1.4}
+    .card-actions{display:flex;gap:8px;justify-content:flex-end;align-items:center}
+
+    /* ===== Sidebar ===== */
+    .sidebar{position:relative}
+    .panel{background:var(--card);padding:12px;border-radius:12px;box-shadow:var(--shadow);margin-bottom:12px}
+    .panel h3{margin:0 0 8px 0;font-size:14px}
+    .list{display:flex;flex-direction:column;gap:8px}
+    .list button{justify-content:flex-start}
+
+    /* ===== Modal Form ===== */
+    .modal{
+      position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(6,12,24,0.4);z-index:50;padding:20px;
+    }
+    .modal.show{display:flex}
+    .modal-card{width:100%;max-width:900px;background:var(--card);padding:18px;border-radius:14px;box-shadow:var(--shadow)}
+    .form-row{display:flex;flex-direction:column;gap:6px;margin-bottom:10px}
+    label{font-size:13px;color:var(--muted)}
+    textarea{min-height:140px;padding:10px;border-radius:10px;border:1px solid #e6eefb}
+    .form-grid{display:grid;grid-template-columns:1fr;gap:8px}
+    @media(min-width:700px){ .form-grid{grid-template-columns:1fr 320px} }
+
+    /* ===== utilities ===== */
+    .muted{color:var(--muted);font-size:13px}
+    .center{display:flex;align-items:center;justify-content:center}
+    .empty{padding:30px;border-radius:12px;text-align:center;color:var(--muted);background:linear-gradient(180deg,#ffffff, #fbfdff)}
+
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="logo">MB</div>
+    <div>
+      <h1>Mini Blog Platform</h1>
+      <div class="muted" style="font-size:12px"></div>
+    </div>
+  </div>
+
+  <div class="top-actions">
+    <div class="controls">
+      <input id="searchInput" type="search" placeholder="Search posts..." />
+      <select id="categoryFilter">
+        <option value="">All categories</option>
+      </select>
+      <button id="openCreate" title="Create new post">+ New Post</button>
+    </div>
+  </div>
+</header>
+
+<main class="layout">
+
+  <!-- Main content: posts -->
+  <section>
+    <div class="posts" id="postsContainer"></div>
+    <div id="noPosts" class="empty" style="display:none">No posts yet. Click <strong>New Post</strong> to add your first blog!</div>
+  </section>
+
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="panel">
+      <h3>Categories</h3>
+      <div id="categoriesList" class="list"></div>
+    </div>
+
+    <div class="panel">
+      <h3>Recent Posts</h3>
+      <div id="recentList" class="list"></div>
+    </div>
+
+    <div class="panel">
+      <h3>Actions</h3>
+      <div style="display:flex;gap:8px;flex-direction:column">
+        <button id="clearAll" class="ghost">Clear all posts</button>
+        <button id="exportBtn" class="ghost">Export posts (JSON)</button>
+        <button id="importBtn" class="ghost">Import posts (JSON)</button>
+        <input id="importFile" type="file" accept="application/json" style="display:none" />
+      </div>
+    </div>
+
+  </aside>
+</main>
+
+<!-- Modal: Create/Edit Post -->
+<div class="modal" id="modal">
+  <div class="modal-card" role="dialog" aria-modal="true">
+    <form id="postForm">
+      <input type="hidden" id="postId" />
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+        <h2 id="modalTitle" style="margin:0;font-size:18px">Create Post</h2>
+        <div style="display:flex;gap:8px">
+          <button type="button" id="saveBtn">Save</button>
+          <button type="button" id="closeModal" class="ghost">Cancel</button>
+        </div>
+      </div>
+
+      <div class="form-grid">
+        <div>
+          <div class="form-row">
+            <label for="title">Title</label>
+            <input id="title" type="text" placeholder="Post title" required />
+          </div>
+
+          <div class="form-row">
+            <label for="content">Content</label>
+            <textarea id="content" placeholder="Write your post..."></textarea>
+          </div>
+
+          <div class="form-row">
+            <label for="excerpt">Excerpt (optional)</label>
+            <input id="excerpt" type="text" placeholder="Short excerpt shown in list" />
+          </div>
+        </div>
+
+        <div>
+          <div class="form-row">
+            <label for="category">Category</label>
+            <input id="category" type="text" placeholder="e.g. Tech, Life, Travel" />
+          </div>
+
+          <div class="form-row">
+            <label for="tags">Tags (comma separated)</label>
+            <input id="tags" type="text" placeholder="tag1, tag2, tag3" />
+          </div>
+
+          <div class="form-row">
+            <label>Options</label>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <input id="isFeatured" type="checkbox" /> <label for="isFeatured" style="margin:0">Featured</label>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+    </form>
+  </div>
+</div>
+
+<script>
+/* ===== Mini Blogging Platform Script =====
+   - CRUD with localStorage
+   - Categories, tags, search, filter, recent list
+   - Single-file for easy testing
+*/
+
+// ---------- Helpers ----------
+const $ = (sel) => document.querySelector(sel);
+const qs = (sel) => document.querySelectorAll(sel);
+const STORAGE_KEY = 'mini_blog_posts_v1';
+
+// generate unique id
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
+
+// default sample posts (only added if none exist)
+const samplePosts = [
+  {
+    id: uid(),
+    title: "Welcome to Your Mini Blog",
+    content: "This is a sample post. Edit or delete it and add your own posts. Use categories and tags to organize content.",
+    excerpt: "This is a sample post to get you started.",
+    category: "Getting Started",
+    tags: ["welcome","intro"],
+    featured: true,
+    createdAt: Date.now() - 1000*60*60*24*3
+  },
+  {
+    id: uid(),
+    title: "How to Use This Platform",
+    content: "Create posts, edit them, delete them. Everything is saved locally in your browser using localStorage.",
+    excerpt: "Create, edit, delete — simple CRUD using localStorage.",
+    category: "Guide",
+    tags: ["guide","localStorage"],
+    featured: false,
+    createdAt: Date.now() - 1000*60*60*24*1
+  }
+];
+
+// ---------- State ----------
+let posts = [];
+
+// ---------- Persistence ----------
+function loadPosts(){
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if(!raw){
+      posts = samplePosts.slice(); // initial seeds
+      saveAll();
+    } else {
+      posts = JSON.parse(raw) || [];
+    }
+  } catch(e){
+    console.error("Error loading posts", e);
+    posts = [];
+  }
+}
+
+function saveAll(){
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(posts));
+}
+
+// ---------- Rendering ----------
+const postsContainer = $('#postsContainer');
+const noPosts = $('#noPosts');
+const categoryFilter = $('#categoryFilter');
+const categoriesList = $('#categoriesList');
+const recentList = $('#recentList');
+const searchInput = $('#searchInput');
+
+function render(){
+  const q = searchInput.value.trim().toLowerCase();
+  const selectedCategory = categoryFilter.value;
+
+  // filter & search
+  let visible = posts.slice().filter(p => {
+    if(selectedCategory && p.category !== selectedCategory) return false;
+    if(!q) return true;
+    return (p.title + ' ' + (p.excerpt||'') + ' ' + p.content + ' ' + (p.tags||[]).join(' ')).toLowerCase().includes(q);
+  });
+
+  // order: featured then newest
+  visible.sort((a,b) => {
+    if(a.featured && !b.featured) return -1;
+    if(b.featured && !a.featured) return 1;
+    return b.createdAt - a.createdAt;
+  });
+
+  postsContainer.innerHTML = '';
+  if(visible.length === 0){
+    noPosts.style.display = 'block';
+  } else {
+    noPosts.style.display = 'none';
+    visible.forEach(post => {
+      postsContainer.appendChild(createPostCard(post));
+    });
+  }
+
+  renderCategories();
+  renderRecent();
+}
+
+function createPostCard(post){
+  const card = document.createElement('article');
+  card.className = 'post-card';
+
+  const title = document.createElement('h3');
+  title.textContent = post.title;
+  title.style.margin = 0;
+
+  const meta = document.createElement('div');
+  meta.className = 'post-meta';
+  const cat = document.createElement('div');
+  cat.className = 'category';
+  cat.textContent = post.category || 'Uncategorized';
+  meta.appendChild(cat);
+
+  const date = document.createElement('div');
+  date.className = 'muted';
+  date.style.fontSize='12px';
+  date.textContent = new Date(post.createdAt).toLocaleString();
+  meta.appendChild(date);
+
+  const excerpt = document.createElement('div');
+  excerpt.className = 'post-snippet';
+  excerpt.innerHTML = post.excerpt ? escapeHtml(post.excerpt) : (escapeHtml(post.content.slice(0,140)) + '...');
+
+  // tags
+  const tagsWrap = document.createElement('div');
+  tagsWrap.className = 'tags';
+  (post.tags || []).forEach(t => {
+    const tag = document.createElement('span');
+    tag.className = 'tag';
+    tag.textContent = t.trim();
+    tag.addEventListener('click', () => {
+      categoryFilter.value = '';
+      searchInput.value = '';
+      highlightTag(t);
+    });
+    tagsWrap.appendChild(tag);
+  });
+
+  const actions = document.createElement('div');
+  actions.className = 'card-actions';
+  // view
+  const viewBtn = document.createElement('button'); viewBtn.className='ghost'; viewBtn.textContent='View';
+  viewBtn.addEventListener('click', ()=> openViewModal(post));
+  // edit
+  const editBtn = document.createElement('button'); editBtn.className='ghost'; editBtn.textContent='Edit';
+  editBtn.addEventListener('click', ()=> openEditModal(post));
+  // delete
+  const delBtn = document.createElement('button'); delBtn.className='danger'; delBtn.textContent='Delete';
+  delBtn.addEventListener('click', ()=> {
+    if(confirm('Delete this post?')) { deletePost(post.id); }
+  });
+
+  actions.appendChild(viewBtn);
+  actions.appendChild(editBtn);
+  actions.appendChild(delBtn);
+
+  card.appendChild(title);
+  card.appendChild(meta);
+  card.appendChild(excerpt);
+  card.appendChild(tagsWrap);
+  card.appendChild(actions);
+
+  return card;
+}
+
+function renderCategories(){
+  // collect categories & counts
+  const map = {};
+  posts.forEach(p => {
+    const c = p.category || 'Uncategorized';
+    map[c] = (map[c]||0) + 1;
+  });
+
+  // fill filter select
+  categoryFilter.innerHTML = '<option value="">All categories</option>';
+  Object.keys(map).sort().forEach(c => {
+    const opt = document.createElement('option'); opt.value = c; opt.textContent = `${c} (${map[c]})`;
+    categoryFilter.appendChild(opt);
+  });
+
+  // sidebar list
+  categoriesList.innerHTML = '';
+  Object.keys(map).sort().forEach(c => {
+    const btn = document.createElement('button');
+    btn.className = 'ghost';
+    btn.style.textAlign = 'left';
+    btn.textContent = `${c} (${map[c]})`;
+    btn.addEventListener('click', ()=> { categoryFilter.value = c; render(); });
+    categoriesList.appendChild(btn);
+  });
+}
+
+function renderRecent(){
+  recentList.innerHTML = '';
+  const recent = posts.slice().sort((a,b)=>b.createdAt - a.createdAt).slice(0,5);
+  recent.forEach(p=>{
+    const btn = document.createElement('button');
+    btn.className = 'ghost';
+    btn.style.textAlign='left';
+    btn.textContent = p.title;
+    btn.addEventListener('click', ()=> openViewModal(p));
+    recentList.appendChild(btn);
+  });
+}
+
+// show post in modal (read-only view)
+function openViewModal(post){
+  const isModal = $('#modal');
+  const modalTitle = $('#modalTitle');
+  modalTitle.textContent = post.title;
+  $('#title').value = post.title;
+  $('#content').value = post.content;
+  $('#excerpt').value = post.excerpt || '';
+  $('#category').value = post.category || '';
+  $('#tags').value = (post.tags || []).join(', ');
+  $('#isFeatured').checked = !!post.featured;
+  $('#postId').value = post.id;
+  // disable form fields for view - but we'll allow edit via edit button
+  Array.from(document.querySelectorAll('#postForm input, #postForm textarea')).forEach(el=>el.disabled=true);
+  $('#saveBtn').style.display = 'none';
+  isModal.classList.add('show');
+}
+
+// ---------- Create / Edit / Delete ----------
+function openCreateModal(){
+  $('#modalTitle').textContent = "Create Post";
+  $('#postId').value = '';
+  $('#title').value = '';
+  $('#content').value = '';
+  $('#excerpt').value = '';
+  $('#category').value = '';
+  $('#tags').value = '';
+  $('#isFeatured').checked = false;
+  Array.from(document.querySelectorAll('#postForm input, #postForm textarea')).forEach(el=>el.disabled=false);
+  $('#saveBtn').style.display = '';
+  $('#modal').classList.add('show');
+}
+
+function openEditModal(post){
+  $('#modalTitle').textContent = "Edit Post";
+  $('#postId').value = post.id;
+  $('#title').value = post.title;
+  $('#content').value = post.content;
+  $('#excerpt').value = post.excerpt || '';
+  $('#category').value = post.category || '';
+  $('#tags').value = (post.tags || []).join(', ');
+  $('#isFeatured').checked = !!post.featured;
+  Array.from(document.querySelectorAll('#postForm input, #postForm textarea')).forEach(el=>el.disabled=false);
+  $('#saveBtn').style.display = '';
+  $('#modal').classList.add('show');
+}
+
+function closeModal(){
+  $('#modal').classList.remove('show');
+}
+
+// form save
+document.getElementById('saveBtn').addEventListener('click', ()=> {
+  const id = $('#postId').value;
+  const title = $('#title').value.trim();
+  const content = $('#content').value.trim();
+  const excerpt = $('#excerpt').value.trim();
+  const category = $('#category').value.trim() || 'Uncategorized';
+  const tags = ($('#tags').value||'').split(',').map(t=>t.trim()).filter(Boolean);
+  const featured = !!$('#isFeatured').checked;
+
+  if(!title){
+    alert('Please provide a title.');
+    return;
+  }
+
+  if(id){
+    // update
+    const idx = posts.findIndex(p=>p.id === id);
+    if(idx > -1){
+      posts[idx] = { ...posts[idx], title, content, excerpt, category, tags, featured };
+    }
+  } else {
+    // create
+    const post = {
+      id: uid(),
+      title, content, excerpt, category, tags, featured,
+      createdAt: Date.now()
+    };
+    posts.push(post);
+  }
+
+  saveAll();
+  render();
+  closeModal();
+});
+
+// delete post
+function deletePost(id){
+  posts = posts.filter(p => p.id !== id);
+  saveAll();
+  render();
+}
+
+// highlight tag: sets search to tag and render
+function highlightTag(tag){
+  searchInput.value = tag;
+  categoryFilter.value = '';
+  render();
+}
+
+// --------- Utilities ----------
+function escapeHtml(s){
+  if(!s) return '';
+  return s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+}
+
+// ---------- Buttons & events ----------
+$('#openCreate').addEventListener('click', openCreateModal);
+$('#closeModal').addEventListener('click', closeModal);
+$('#modal').addEventListener('click', (e)=>{ if(e.target === $('#modal')) closeModal(); });
+
+// allow Enter in search to not submit anything
+searchInput.addEventListener('input', ()=> render());
+categoryFilter.addEventListener('change', ()=> render());
+
+// double-click edit convenience
+postsContainer.addEventListener('dblclick', (e)=>{
+  const card = e.target.closest('.post-card');
+  if(!card) return;
+  // try to find title text to get id (we don't store id in DOM). Instead open quick edit using title match (not ideal but works for demo)
+  const title = card.querySelector('h3')?.textContent;
+  const post = posts.find(p => p.title === title);
+  if(post) openEditModal(post);
+});
+
+// clear all
+$('#clearAll').addEventListener('click', ()=>{
+  if(confirm('Clear all posts? This cannot be undone.')) {
+    posts = [];
+    saveAll();
+    render();
+  }
+});
+
+// export
+$('#exportBtn').addEventListener('click', ()=>{
+  const dataStr = JSON.stringify(posts, null, 2);
+  const blob = new Blob([dataStr], {type: 'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'mini-blog-posts.json'; document.body.appendChild(a); a.click();
+  a.remove(); URL.revokeObjectURL(url);
+});
+
+// import
+$('#importBtn').addEventListener('click', ()=> $('#importFile').click());
+$('#importFile').addEventListener('change', (e)=>{
+  const file = e.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    try {
+      const imported = JSON.parse(ev.target.result);
+      if(Array.isArray(imported)){
+        // merge while avoiding duplicate ids
+        const existingIds = new Set(posts.map(p=>p.id));
+        imported.forEach(p => {
+          if(!p.id) p.id = uid();
+          if(!existingIds.has(p.id)) posts.push(p);
+        });
+        saveAll();
+        render();
+        alert('Import complete.');
+      } else {
+        alert('Invalid file format (expected array of posts).');
+      }
+    } catch(err){
+      alert('Failed to parse JSON file.');
+    }
+  };
+  reader.readAsText(file);
+  // reset input so same file can be selected again
+  e.target.value = null;
+});
+
+// keyboard shortcut: "n" to open new post
+document.addEventListener('keydown', (e)=>{
+  if(e.key === 'n' && !e.metaKey && !e.ctrlKey && !e.altKey){
+    openCreateModal();
+  }
+});
+
+// ---------- Init ----------
+loadPosts();
+render();
+
+// optional: expose some functions for debugging
+window.miniBlog = { posts, saveAll, loadPosts, render };
+
+</script>
+</body>
+</html>
